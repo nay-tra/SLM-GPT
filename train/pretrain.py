@@ -351,6 +351,7 @@ def run(args):
     
             if step % args.num_save_checkpoint == 0:
                 train_name = f"pretrain_{step}.pt"
+                remove_file = os.path.join(args.working_dir, "checkpoint", f"pretrain_{step - 1000}.pt")
                
                 torch.save(
                     {
@@ -382,6 +383,12 @@ def run(args):
                         indent=4,
                         ensure_ascii=False
                 )
+                
+                try:
+                    if os.path.exists(remove_file):
+                        os.remove(remove_file)
+                except OSError as e:
+                    print(f"ERROR: {e}")
                 
         epoch += 1
         dataset_state = None
