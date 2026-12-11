@@ -8,7 +8,8 @@ from slm.attention import MultiHeadAttention
 class TransformerBlock(nn.Module):
     def __init__(self,
                 embed_dim,
-                num_heads, block_size,
+                num_heads,
+                block_size,
                 ffn_multiplier=4,
                 dropout=0.1):
         """
@@ -28,7 +29,8 @@ class TransformerBlock(nn.Module):
         # normalize the input before applying self attention
         self.norm1 = nn.LayerNorm(embed_dim)
         self.attention = MultiHeadAttention(
-            embed_dim, num_heads,
+            embed_dim,
+            num_heads,
             block_size,
             attn_dropout=dropout,
             proj_dropout=dropout
