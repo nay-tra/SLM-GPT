@@ -1,3 +1,6 @@
+# Github: https://github.com/nay-tra/SLM-GPT
+# Copyright (c) Tra Nay.
+
 from tokenizers import Tokenizer
 from tokenizers.models import BPE
 from tokenizers.trainers import BpeTrainer
