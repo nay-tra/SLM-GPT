@@ -255,7 +255,7 @@ class GPT(nn.Module):
                     "This implementation supports batch size 1 only"
                 )
 
-        return GenerationOuput(
+        return GenerationOutput(
             idx,
             tokenizer.get_eot_id(),
             tokenizer.get_eos_id()
