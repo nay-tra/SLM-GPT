@@ -1,5 +1,5 @@
 # Github: https://github.com/nay-tra/SLM-GPT
-# Copyright © Tra Nay.
+# Copyright (c) Tra Nay.
 
 import torch
 import torch.nn as nn
