@@ -31,7 +31,7 @@ if not all(col in df.columns for col in required_columns):
     raise ValueError("step, train_loss, val_loss, learning_rate columns is not exist.")
 
 # plot training & validation loss
-plt.figure(figsize=(10, 5))
+plt.figure(figsize=(12, 6))
 plt.plot(
     df["step"],
     df["train_loss"],
@@ -56,7 +56,7 @@ plt.savefig(
 plt.close()
 
 # plot learning rate
-plt.figure(figsize=(10, 5))
+plt.figure(figsize=(12, 6))
 plt.plot(
     df["step"],
     df["learning_rate"],
@@ -75,7 +75,7 @@ plt.savefig(
 plt.close()
 
 # plot validation perplexity
-plt.figure(figsize=(10, 5))
+plt.figure(figsize=(12, 6))
 perplexity = df["val_loss"].apply(math.exp)
 plt.plot(
     df["step"],
