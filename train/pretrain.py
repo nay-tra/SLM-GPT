@@ -363,8 +363,9 @@ def run(args):
                 #Training
                 model.train()
 
+            percent = step / total_steps * 100
             print(
-                f"\rEpoch: {epoch} | Step: {step} | "
+                f"\rEpoch: {epoch} | Percent: {percent:.1f}% | Step: {step} | "
                 f"Train Loss: {train_loss_value:.4f} | "
                 f"Val Loss: {val_loss_value:.4f}",
                 end="",
