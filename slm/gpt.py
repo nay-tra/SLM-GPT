@@ -1,10 +1,26 @@
 # Github: https://github.com/nay-tra/SLM-GPT
-# Copyright © Tra Nay.
+# Copyright (c) Tra Nay.
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from slm.transformer import TransformerBlock
+
+
+class GenerationOutput:
+    def __init__(self, tokens, eot_id, eos_id):
+        self.tokens = tokens
+        self.eot_id = eot_id
+        self.eos_id = eos_id
+
+    def endswith_eot(self):
+        return self.tokens[:, -1].eq(self.eot_id).all().item()
+
+    def endswith_eos(self):
+        return self.tokens[:, -1].eq(self.eos_id).all().item()
+
+    def is_finished(self):
+        return self.endswith_eot() or self.endswith_eos()
 
 class GPT(nn.Module):
     def __init__(self,
@@ -110,6 +126,7 @@ class GPT(nn.Module):
 
         return logits
 
+
     def count_parameters(self):
         """
         Count and display the model's parameters.
@@ -134,3 +151,178 @@ class GPT(nn.Module):
             "trainable": trainable,
             "non_trainable": total - trainable
         }
+
+
+    @torch.inference_mode()
+    def generate(self,
+            idx,
+            tokenizer,
+            max_new_tokens=512,
+            temperature=1.0,
+            top_k=None,
+            do_sample=False):
+
+        """
+        Generate tokens autoregressively.
+
+        Args:
+            idx: Input token tensor.
+            tokenizer: Tokenizer instance.
+            max_new_tokens: Maximum number of new tokens.
+                Default: 512
+            temperature: Sampling temperature.
+                Default: 1.0
+            top_k: Number of top tokens to consider.
+                Default: None
+            do_sample: Whether to use sampling.
+                Default: False
+        Returns:
+            GenerationOutput: Generated tokens and completion status.
+        """
+
+        self.eval()
+
+        if max_new_tokens < 0:
+            raise ValueError("max_new_tokens cannot be negative")
+        if do_sample and temperature <= 0:
+            raise ValueError("temperature must be greater than 0")
+        if top_k is not None and top_k <= 0:
+            raise ValueError("top_k must be greater than 0")
+
+        past_kvs = None
+        cache_len = 0
+
+        for _ in range(max_new_tokens):
+            # recompute kv cache when context is full
+            if past_kvs is None or cache_len >= self.block_size:
+                # only keep the context within the model’s supported context length
+                idx_cond = idx[:, -self.block_size:]
+                past_kvs = None
+                cache_len = idx_cond.size(1)
+            else:
+                idx_cond = idx[:, -1:]
+                cache_len += idx_cond.size(1)
+
+            logits, past_kvs = self(idx_cond, past_kvs=past_kvs, use_cache=True)
+            # get the logits at the last position
+            logits = logits[:, -1, :]
+            if do_sample:
+                # temperature
+                # controls the randomness when selecting tokens
+                # for example: a temperature of 1.0 preserves the original probability distribution,
+                # while a temperature of 2.0 makes lower probability tokens more likely to be selected
+                # lower values favor higher probability tokens
+                logits = logits / temperature
+                # top k sampling
+                if top_k is not None:
+                    top_k = min(top_k, logits.size(-1))
+                    values, _ = torch.topk(
+                        logits,
+                        top_k=top_k,
+                        dim=-1
+                    )
+                    # get the lowest logit value among the top k tokens for each batch
+                    # keep the last dimension for broadcasting
+                    values = values[..., -1, None]
+                    # mask all tokens whose logits are lower than the top k threshold
+                    # set their logits to negative infinity so softmax assigns them zero probability
+                    logits = logits.masked_fill(
+                        logits < values,
+                        float("-inf")
+                    )
+                # convert logits into probabilities
+                probs = F.softmax(logits, dim=-1)
+                # sample a token from the probability distribution
+                next_token = torch.multinomial(probs, num_samples=1)
+            else:
+                # greedy decoding
+                next_token = torch.argmax(
+                    logits,
+                    dim=-1,
+                    keepdim=True
+                )
+
+            # append the new token to the sequence
+            idx = torch.cat((idx, next_token), dim=1)
+            # stop on EOS / EOT
+            if next_token.numel() == 1:
+                if next_token.item() == tokenizer.get_eos_id():
+                    break
+                if next_token.item() == tokenizer.get_eot_id():
+                    break
+            else:
+                raise NotImplementedError(
+                    "This implementation supports batch size 1 only"
+                )
+
+        return GenerationOuput(
+            idx,
+            tokenizer.get_eot_id(),
+            tokenizer.get_eos_id()
+        )
+
+    def generate_reply(self,
+            prompt,
+            tokenizer,
+            max_new_tokens=512,
+            retries=2,
+            temperature=1.0,
+            top_k=None,
+            do_sample=False):
+        """
+        Generate a text response from the model.
+
+        Args:
+            prompt: Input text prompt.
+            tokenizer: Tokenizer instance.
+            max_new_tokens: Maximum number of tokens to generate.
+                Default: 512
+            retries: Number of retries if generation is incomplete.
+                Default: 2
+            temperature: Sampling temperature.
+                Default: 1.0
+            top_k: Number of top tokens to consider.
+                Default: None
+            do_sample: Whether to use sampling.
+                Default: False
+        Returns:
+            str: Generated response.
+        """
+
+        if max_new_tokens < 0:
+            raise ValueError("max_new_tokens cannot be negative")
+        if do_sample and temperature <= 0:
+            raise ValueError("temperature must be greater than 0")
+        if top_k is not None and top_k <= 0:
+            raise ValueError("top_k must be greater than 0")
+
+        ids = tokenizer.encode(prompt)
+        device = next(self.parameters()).device
+        idx = torch.tensor([ids], dtype=torch.long, device=device)
+        # retry if the token is incomplete due to a missing EOT or EOS
+        for attempt in range(retries + 1):
+            output = self.generate(
+                idx,
+                tokenizer,
+                max_new_tokens=max_new_tokens,
+                temperature=temperature,
+                top_k=top_k,
+                do_sample=do_sample
+            )
+
+            if output.is_finished():
+                new_ids = output.tokens[0, len(ids):].tolist()
+                return tokenizer.decode(new_ids)
+
+            max_new_tokens = max_new_tokens * 2
+
+        if not output.is_finished():
+            print((
+                "[ERROR] SLM response exceeded max_new_tokens limit;"
+                " consider increasing max_new_tokens or refining the prompt."
+                " Please retry."
+            ))
+            return "Something went wrong: the response hit the token limit. Please try again."
+        else:
+            new_ids = output.tokens[0, len(ids):].tolist()
+            return tokenizer.decode(new_ids)
