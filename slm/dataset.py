@@ -1,9 +1,65 @@
 # Github: https://github.com/nay-tra/SLM-GPT
 # Copyright (c) Tra Nay.
 
-import torch
-from torch.utils.data import Dataset
+import random
 from datasets import load_dataset
+
+def message(role, content):
+    return {
+        "role": role,
+        "content": content
+    }
+
+
+def convert_corpus(sample):
+    role_map = {"user": "user", "gpt": "assistant"}
+
+    return [
+        message(role_map[m["from"]], m["value"])
+        for m in sample["conversations"]
+        if m["from"] in role_map
+    ]   
+
+
+def convert_general(sample):
+    instruction = sample["instruct"]
+    input_text = sample["input"]
+
+    templates = [
+        f"{instruction}\n\n{input_text}",
+        f"{instruction.removesuffix('.')}: {input_text}",
+        f"{instruction}\n{input_text}",
+        f'{instruction}\n"{input_text}"',
+        f'"{input_text}"\n{instruction}',
+    ]
+
+    return [
+        message("user", random.choice(templates)),
+        message(
+            "assistant",
+            sample["output"].replace("<|end_of_text|>", "").strip()
+        )
+    ]
+
+
+def convert_merged(sample):
+    if not sample["output"].strip().endswith((".", "!", "?")):
+        return None
+
+    return sample["messages"]
+
+
+def convert_sample(sample):
+    if sample.get("conversations") is not None:
+        return convert_corpus(sample)
+
+    if sample.get("instruct") is not None:
+        return convert_general(sample)
+
+    if sample.get("messages") is not None:
+        return convert_merged(sample)
+
+    return None
 
 
 def get_pretrain_dataset(is_train: bool = True):
@@ -46,11 +102,30 @@ def get_pretrain_dataset(is_train: bool = True):
 
 
 def get_sft_dataset():
-    train_data = "https://huggingface.co/datasets/Phuc-HugigFace/Vietnamese-SFT-Corpus-V2/resolve/refs%2Fconvert%2Fparquet/default/train/0000.parquet"
+    sft_data = [
+        "https://huggingface.co/datasets/Phuc-HugigFace/Vietnamese-SFT-Corpus-V2/resolve/refs%2Fconvert%2Fparquet/default/train/0000.parquet",
+        *[
+        f"https://huggingface.co/datasets/VTSNLP/instruct_general_dataset/resolve/refs%2Fconvert%2Fparquet/default/train/{i:04d}.parquet"
+        for i in range(2)
+        ],
+        "https://huggingface.co/datasets/luongtrungchien-249/Vietnamese-SFT-Merged-2/resolve/refs%2Fconvert%2Fparquet/sft/train/0000.parquet",
+        "https://huggingface.co/datasets/luongtrungchien-249/Vietnamese-SFT-Merged-3/resolve/refs%2Fconvert%2Fparquet/sft/train/0000.parquet"
+    ]
 
-    return load_dataset(
+    dataset = load_dataset(
         "parquet",
-        data_files=train_data,
+        data_files=sft_data,
         split="train",
         streaming=True
-   )
+    )
+
+    for sample in dataset:
+        messages = convert_sample(sample)
+
+        if not messages:
+            continue
+
+        if any(not m["content"].strip() for m in messages):
+            continue
+
+        yield {"messages": messages}
