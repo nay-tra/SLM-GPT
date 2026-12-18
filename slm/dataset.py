@@ -101,7 +101,7 @@ def get_pretrain_dataset(is_train: bool = True):
     return dataset
 
 
-def get_sft_dataset():
+def get_sft_dataset(state=None):
     sft_data = [
         "https://huggingface.co/datasets/Phuc-HugigFace/Vietnamese-SFT-Corpus-V2/resolve/refs%2Fconvert%2Fparquet/default/train/0000.parquet",
         *[
@@ -118,6 +118,9 @@ def get_sft_dataset():
         split="train",
         streaming=True
     )
+
+    if state is not None:
+        dataset.load_state_dict(state)
 
     for sample in dataset:
         messages = convert_sample(sample)
