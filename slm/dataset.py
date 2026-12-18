@@ -18,7 +18,7 @@ def convert_corpus(sample):
         message(role_map[m["from"]], m["value"])
         for m in sample["conversations"]
         if m["from"] in role_map
-    ]   
+    ]
 
 
 def convert_general(sample):
@@ -128,4 +128,4 @@ def get_sft_dataset():
         if any(not m["content"].strip() for m in messages):
             continue
 
-        yield {"messages": messages}
+        yield dataset.state_dict(), {"messages": messages}
