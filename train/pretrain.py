@@ -1,16 +1,18 @@
+# Github: https://github.com/nay-tra/SLM-GPT
+# Copyright (c) Tra Nay.
+
 import os
 import json
 import math
 import argparse
 import torch
 import torch.nn.functional as F
-import pandas as pd
 from slm.gpt import GPT
 from slm.optimizer import pretrain_optimizer
 from slm.dataset import get_pretrain_dataset
 from slm.tokenizer import LoadTokenizerFromFile
 from common.progress import print_progress_bar
-from common.log_io import save_metrics
+from common.log_io import save_metrics, sync_metrics
 
 
 BLOCK_SIZE_DEFAULT = 512
@@ -207,14 +209,6 @@ def check_next_checkpoint(cache_path, working_dir, checkpoint_path):
     return checkpoint_path
 
 
-def sync_metrics(metrics_path, state):
-    if os.path.exists(metrics_path) and state is not None:
-        step = state["step"]
-        df = pd.read_csv(metrics_path)
-        df = df[df["step"] <= step]
-        df.to_csv(metrics_path, index=False)
-
-
 def run(args):
     tokenizer = LoadTokenizerFromFile(args.tokenizer_file)
     vocab_size = tokenizer.get_vocab_size()
@@ -365,10 +359,10 @@ def run(args):
 
             percent = step / total_steps * 100
             print(
-                f"\rEpoch: {epoch} | Percent: {percent:.1f}% | Step: {step} | "
+                f"\rEpoch: {epoch} | Percent: {percent:.1f} | Step: {step} | "
                 f"Train Loss: {train_loss_value:.4f} | "
                 f"Val Loss: {val_loss_value:.4f}",
-                end="",
+                end="\n",
                 flush=True
             )
 
@@ -382,6 +376,7 @@ def run(args):
                         "scheduler_state_dict": scheduler.state_dict(),
                         "config": config,
                         "state": {
+                            "version": "pretrain",
                             "batch_size": batch_size,
                             "total_tokens": total_tokens,
                             "dataset_state": data_state,
@@ -416,6 +411,7 @@ def run(args):
             "scheduler_state_dict": scheduler.state_dict(),
             "config": config,
             "state": {
+                "version": "pretrain",
                 "batch_size": batch_size,
                 "total_tokens": total_tokens,
                 "dataset_state": None,
