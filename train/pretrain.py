@@ -362,7 +362,7 @@ def run(args):
                 f"\rEpoch: {epoch} | Percent: {percent:.1f} | Step: {step} | "
                 f"Train Loss: {train_loss_value:.4f} | "
                 f"Val Loss: {val_loss_value:.4f}",
-                end="\n",
+                end="",
                 flush=True
             )
 
