@@ -101,7 +101,7 @@ def get_pretrain_dataset(is_train: bool = True):
     return dataset
 
 
-def get_sft_dataset(state=None):
+def get_sft_dataset(state=None, is_train=True):
     sft_data = [
         "https://huggingface.co/datasets/Phuc-HugigFace/Vietnamese-SFT-Corpus-V2/resolve/refs%2Fconvert%2Fparquet/default/train/0000.parquet",
         *[
@@ -112,9 +112,17 @@ def get_sft_dataset(state=None):
         "https://huggingface.co/datasets/luongtrungchien-249/Vietnamese-SFT-Merged-3/resolve/refs%2Fconvert%2Fparquet/sft/train/0000.parquet"
     ]
 
+    sft_val_data = [
+        "https://huggingface.co/datasets/Phuc-HugigFace/Vietnamese-SFT-Corpus-V2/resolve/refs%2Fconvert%2Fparquet/default/validation/0000.parquet",
+        "https://huggingface.co/datasets/luongtrungchien-249/Vietnamese-SFT-Merged-2/resolve/refs%2Fconvert%2Fparquet/sft/validation/0000.parquet",
+        "https://huggingface.co/datasets/luongtrungchien-249/Vietnamese-SFT-Merged-3/resolve/refs%2Fconvert%2Fparquet/sft/validation/0000.parquet"
+    ]
+
+    data = sft_data if is_train else sft_val_data
+
     dataset = load_dataset(
         "parquet",
-        data_files=sft_data,
+        data_files=data,
         split="train",
         streaming=True
     )

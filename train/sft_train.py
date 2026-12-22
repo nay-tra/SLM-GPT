@@ -83,7 +83,8 @@ def encode_dataset(
         block_size,
         cache_path,
         datasets_path,
-        index):
+        index,
+        v):
     x, y = [], []
 
     x_path, y_path = datasets_path
@@ -112,10 +113,9 @@ def encode_dataset(
             with open(cache_path, "w", encoding="utf-8") as f:
                 json.dump(
                        {
-                          
+                           "v": v,
                            "state": state,
                            "index": i
-                          
                        },
                        f,
                        indent=4,
@@ -128,6 +128,18 @@ def encode_dataset(
         print(f"\r+ Count encode datasets: {i} samples", end="", flush=True)
 
     save_bin_dataset(x, y, x_path, y_path)
+
+    with open(cache_path, "w", encoding="utf-8") as f:
+        json.dump(
+               {
+                   "v": "val",
+                   "state": None,
+                   "index": 0
+               },
+               f,
+               indent=4,
+               ensure_ascii=False
+        )
 
     return BinDataset(datasets_path, block_size=block_size)
 
@@ -178,7 +190,7 @@ class StatefulSampler(Sampler):
         self.indices = state["indices"]
         self.position = state["position"]
         self.epoch = state["epoch"]
-        self.generator.set_state(state["generator_state"].cpu())
+        self.generator.set_state(state["generator_state"])
 
 
 def init_working_dir(working_dir):
@@ -195,10 +207,13 @@ def init_working_dir(working_dir):
     return (
         os.path.join(logs_dir, "sft_metrics.csv"),
         os.path.join(cache_dir, "sft_cache.json"),
-        os.path.join(cache_dir, "sft_data_cache.json"),
         (
             os.path.join(datasets_dir, "sft_x_data.bin"),
             os.path.join(datasets_dir, "sft_y_data.bin")
+        ),
+        (
+            os.path.join(datasets_dir, "sft_x_val_data.bin"),
+            os.path.join(datasets_dir, "sft_y_val_data.bin")
         )
     )
 
@@ -220,7 +235,7 @@ def run(args):
 
     print("=> Check working SLM ...", end="")
 
-    metrics_path, cache_path, val_data_cache_path, sft_dataset_path = init_working_dir(args.working_dir)    
+    metrics_path, cache_path, sft_dataset_path, sft_val_dataset_path = init_working_dir(args.working_dir)    
     checkpoint_path = check_next_checkpoint(cache_path, args.working_dir, args.checkpoint)
 
     if not os.path.exists(checkpoint_path):
@@ -241,6 +256,11 @@ def run(args):
             block_size=config["block_size"]
         )
 
+        ds_val = BinDataset(
+            datasets_path=sft_val_dataset_path,
+            block_size=config["block_size"]
+        )
+
         steps_per_epoch = state["steps_per_epoch"]
         total_tokens = state["total_tokens"]
 
@@ -250,20 +270,34 @@ def run(args):
     else:
         dataset_state = None
         index = 0
+        v = "train"
         if os.path.exists(cache_path):
             with open(cache_path, "r", encoding="utf-8") as f:
                 cache = json.load(f)
 
             dataset_state = cache["state"]
             index = cache["index"]
+            v = cache["v"]
 
-        ds = encode_dataset(
-            get_sft_dataset(dataset_state),
+        if v == "train":
+            ds = encode_dataset(
+                get_sft_dataset(dataset_state),
+                tokenizer,
+                block_size=config["block_size"],
+                cache_path=cache_path,
+                datasets_path=sft_dataset_path,
+                index=index,
+                v="train"
+            )
+
+        ds_val = encode_dataset(
+            get_sft_dataset(dataset_state, is_train=False),
             tokenizer,
             block_size=config["block_size"],
             cache_path=cache_path,
-            datasets_path=sft_dataset_path,
-            index=index
+            datasets_path=sft_val_dataset_path,
+            index=index,
+            v="val"
         )
 
         num_epochs = args.epochs
@@ -315,6 +349,12 @@ def run(args):
         pin_memory=True
     )
 
+    dl_val = DataLoader(
+        ds_val,
+        batch_size=batch_size,
+        shuffle=True
+    )
+
     print("=> Starting training ...")
     model.train()
 
@@ -355,6 +395,31 @@ def run(args):
             sampler.commit(len(x))
             train_loss_value = loss.item()          
             step += 1
+
+            if step % 50 == 0:
+                # Validation
+                model.eval()          
+                with torch.no_grad():
+                    val_x, val_y = next(iter(dl_val))
+                    val_logits = model(val_x)
+
+                    val_loss = F.cross_entropy(
+                        val_logits.reshape(-1, vocab_size),
+                        val_y.reshape(-1),
+                        ignore_index=-100
+                    )
+
+                    val_loss_value = val_loss.item()
+
+                save_metrics(
+                    metrics_path,
+                    step,
+                    loss.item(),
+                    val_loss.item(),
+                    optimizer.param_groups[0]["lr"]
+                )
+                #Training
+                model.train()
 
             percent = step / total_steps * 100
             print(
