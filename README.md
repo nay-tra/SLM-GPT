@@ -10,10 +10,8 @@
 
 [English](./README.md)|[Tiếng Việt](./README_VI.md)
 
-SLM-GPT is a Small Language Model (SLM) project based on a GPT-style architecture, developed from scratch to explore, study, and experiment with the process of building a small-scale language model.
-
-&nbsp;
-
+SLM-GPT is a Small Language Model (SLM) project based on a GPT style architecture, developed from scratch to explore, study, and experiment with the process of building a small scale language model.
+<br><br>
 Rather than relying on existing pretrained models as a complete solution, this project focuses on implementing the core components of a language model from the ground up:
 
 - Tokenization and Vocabulary.  
@@ -43,7 +41,7 @@ Rather than relying on existing pretrained models as a complete solution, this p
 | Primary Language | Vietnamese |
 | Model Status | Experimental |
 
-Model Configuration
+## Model Configuration
 
 | Hyperparameter | Value |
 | :---- | :---- |
