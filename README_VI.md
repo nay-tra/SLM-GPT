@@ -1,4 +1,4 @@
-# SLM-GPT \- Small Language Model
+# SLM-GPT - Small Language Model
 
 <p>
   <img src="https://img.shields.io/badge/Python-3.15.x-blue?logo=python" />
@@ -8,12 +8,11 @@
   <img src="https://img.shields.io/badge/Purpose-Research%20%26%20Learning-green" />
 </p>
 
-\[English\](README.md)\|\[Tiếng Việt\](./README\_VI.md)
+[English](./README.md)|[Tiếng Việt](./README_VI.md)
 
-SLM-GPT là một dự án Small Language Model (SLM) dùng kiến trúc theo phong cách GPT, được phát triển từ đầu với mục tiêu tìm hiểu, nghiên cứu và thử nghiệm quy trình xây dựng một mô hình ngôn ngữ lớn thu nhỏ (Small Language Model). <br><br> Thay vì sử dụng các mô hình pretrained có sẵn như một giải pháp hoàn chỉnh, dự án tập trung vào việc tự triển khai những thành phần cốt lõi của một mô hình ngôn ngữ:
-
-&nbsp;
-
+SLM-GPT là một dự án Small Language Model (SLM) dùng kiến trúc theo phong cách GPT, được phát triển từ đầu với mục tiêu tìm hiểu, nghiên cứu và thử nghiệm quy trình xây dựng một mô hình ngôn ngữ lớn thu nhỏ (Small Language Model).
+<br><br>
+Thay vì sử dụng các mô hình pretrained có sẵn như một giải pháp hoàn chỉnh, dự án tập trung vào việc tự triển khai những thành phần cốt lõi của một mô hình ngôn ngữ:
 - Tokenization và Vocabulary.  
 - Text Preprocessing và Dataset Preparation.  
 - Token Embedding và Positional Embedding.  
@@ -29,7 +28,7 @@ SLM-GPT là một dự án Small Language Model (SLM) dùng kiến trúc theo ph
 ## Model Overview
 
 | Thông tin | Giá trị |
-| :---- | :---- |
+| ---- | ---- |
 | Model Name | SLM GPT |
 | Model Type | Small Language Model |
 | Architecture | Decoder Only Transformer |
@@ -44,7 +43,7 @@ SLM-GPT là một dự án Small Language Model (SLM) dùng kiến trúc theo ph
 ## Model Configuration
 
 | Hyperparameter | Value |
-| :---- | :---- |
+| ---- | ---- |
 | Vocabulary Size | 38624 |
 | Block Size | 512 |
 | Embedding Dimension | 512 |
