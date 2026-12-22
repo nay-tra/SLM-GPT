@@ -228,7 +228,7 @@ def run(args):
 
     checkpoint = torch.load(
         checkpoint_path,
-        map_location=DEVICE,
+        map_location="cpu",
         weights_only=True
     )
 

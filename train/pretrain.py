@@ -232,7 +232,7 @@ def run(args):
     if os.path.exists(checkpoint_path):
         checkpoint = torch.load(
             checkpoint_path,
-            map_location=DEVICE,
+            map_location="cpu",
             weights_only=True
         )
 
