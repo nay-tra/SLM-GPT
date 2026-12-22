@@ -1,4 +1,4 @@
-# SLM-GPT \- Small Language Model
+# SLM-GPT - Small Language Model
 
 <p>
   <img src="https://img.shields.io/badge/Python-3.15.x-blue?logo=python" />
@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/Purpose-Research%20%26%20Learning-green" />
 </p>
 
-\[English\](README.md)\|\[Tiếng Việt\](./README\_VI.md)
+[English](./README.md)|[Tiếng Việt](./README_VI.md)
 
 SLM-GPT is a Small Language Model (SLM) project based on a GPT-style architecture, developed from scratch to explore, study, and experiment with the process of building a small-scale language model.
 
