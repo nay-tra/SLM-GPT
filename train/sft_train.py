@@ -9,7 +9,7 @@ import torch
 import numpy as np
 import torch.nn.functional as F
 from slm.tokenizer import LoadTokenizerFromFile
-from slm.gpt import GPT, Config
+from slm.gpt import GPT
 from slm.optimizer import sft_train_optimizer
 from slm.dataset import get_sft_dataset
 from common.bin_io import save_bin_dataset
@@ -244,7 +244,7 @@ def run(args):
     checkpoint = torch.load(
         checkpoint_path,
         map_location="cpu",
-        weights_only=True
+        weights_only=False
     )
 
     config = checkpoint["config"]
