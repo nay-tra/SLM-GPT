@@ -9,7 +9,7 @@ import torch
 import numpy as np
 import torch.nn.functional as F
 from slm.tokenizer import LoadTokenizerFromFile
-from slm.gpt import GPT
+from slm.gpt import GPT, Config
 from slm.optimizer import sft_train_optimizer
 from slm.dataset import get_sft_dataset
 from common.bin_io import save_bin_dataset
@@ -253,12 +253,12 @@ def run(args):
     if "version" in state and state["version"] == "sft_train":
         ds = BinDataset(
             datasets_path=sft_dataset_path,
-            block_size=config["block_size"]
+            block_size=config.block_size
         )
 
         ds_val = BinDataset(
             datasets_path=sft_val_dataset_path,
-            block_size=config["block_size"]
+            block_size=config.block_size
         )
 
         steps_per_epoch = state["steps_per_epoch"]
@@ -283,7 +283,7 @@ def run(args):
             ds = encode_dataset(
                 get_sft_dataset(dataset_state),
                 tokenizer,
-                block_size=config["block_size"],
+                block_size=config.block_size,
                 cache_path=cache_path,
                 datasets_path=sft_dataset_path,
                 index=index,
@@ -293,7 +293,7 @@ def run(args):
         ds_val = encode_dataset(
             get_sft_dataset(dataset_state, is_train=False),
             tokenizer,
-            block_size=config["block_size"],
+            block_size=config.block_size,
             cache_path=cache_path,
             datasets_path=sft_val_dataset_path,
             index=index,
@@ -313,12 +313,12 @@ def run(args):
 +-------------------------------+
 | SLM is starting SFT training  |
 +-------------------------------+
- Vocab size    : {config["vocab_size"]}
- Block size    : {config["block_size"]}
- Embed dim     : {config["embed_dim"]}
- Num heads     : {config["num_heads"]}
- Num layers    : {config["num_layers"]}
- FFN multiplier: {config["ffn_multiplier"]}
+ Vocab size    : {config.vocab_size}
+ Block size    : {config.block_size}
+ Embed dim     : {config.embed_dim}
+ Num heads     : {config.num_heads}
+ Num layers    : {config.num_layers}
+ FFN multiplier: {config.ffn_multiplier}
 +-------------------------------+
  Batch size    : {batch_size}
  Total tokens  : {total_tokens}
@@ -328,7 +328,7 @@ def run(args):
 
     print("=> Creating GPT ...")
 
-    model = GPT(**config)
+    model = GPT(config)
     model.to(DEVICE)
     model.load_state_dict(checkpoint["model_state_dict"])
 

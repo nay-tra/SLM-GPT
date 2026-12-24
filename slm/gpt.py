@@ -6,6 +6,35 @@ import torch.nn as nn
 import torch.nn.functional as F
 from slm.transformer import TransformerBlock
 
+_VOCAB_SIZE_DEFAULT = 38624
+_BLOCK_SIZE_DEFAULT = 512
+_EMBED_DIM_DEFAULT = 512
+_NUM_HEADS_DEFAULT = 8
+_NUM_LAYERS_DEFAULT = 8
+_FFN_MULTIPLIER_DEFAULT = 4
+
+class Config:
+    vocab_size: int = _VOCAB_SIZE_DEFAULT
+    block_size: int = _BLOCK_SIZE_DEFAULT
+    embed_dim: int = _EMBED_DIM_DEFAULT
+    num_heads: int = _NUM_HEADS_DEFAULT
+    num_layers: int = _NUM_LAYERS_DEFAULT
+    ffn_multiplier: int = _FFN_MULTIPLIER_DEFAULT
+    def __init__(
+        self,
+        vocab_size=None,
+        block_size=None,
+        embed_dim=None,
+        num_heads=None,
+        num_layers=None,
+        ffn_multiplier=None
+    ):
+        self.vocab_size = vocab_size if vocab_size is not None else self.vocab_size
+        self.block_size = block_size if block_size is not None else self.block_size
+        self.embed_dim = embed_dim if embed_dim is not None else self.embed_dim
+        self.num_heads = num_heads if num_heads is not None else self.num_heads
+        self.num_layers = num_layers if num_layers is not None else self.num_layers
+        self.ffn_multiplier = ffn_multiplier if ffn_multiplier is not None else self.ffn_multiplier
 
 class GenerationOutput:
     def __init__(self, tokens, eot_id, eos_id):
@@ -23,47 +52,35 @@ class GenerationOutput:
         return self.endswith_eot() or self.endswith_eos()
 
 class GPT(nn.Module):
-    def __init__(self,
-                vocab_size,
-                block_size,
-                embed_dim=128,
-                num_heads=4,
-                num_layers=4,
-                ffn_multiplier=4):
+    def __init__(
+        self,
+        config: Config
+    ):
         """
         Initialize the GPT model.
         
         Args:
-            vocab_size (int)
-            block_size (int)
-            embed_dim (int):
-                Default: 128
-            num_heads (int):
-                Default: 4
-            num_layers (int):
-                Default: 4
-            ffn_multiplier (int):
-                Default: 4
+            config (slm.gpt.Config)
         """
 
         super().__init__()
 
-        self.block_size = block_size
-        self.token_embedding = nn.Embedding(vocab_size, embed_dim)
-        self.position_embedding = nn.Embedding(block_size, embed_dim)
+        self.block_size = config.block_size
+        self.token_embedding = nn.Embedding(config.vocab_size, config.embed_dim)
+        self.position_embedding = nn.Embedding(config.block_size, config.embed_dim)
         # stack multiple Transformer blocks to process contextual information
         self.blocks = nn.ModuleList([
             TransformerBlock(
-                embed_dim,
-                num_heads,
-                block_size,
-                ffn_multiplier=ffn_multiplier
+                config.block_size,
+                config.embed_dim,
+                config.num_heads,
+                ffn_multiplier=config.ffn_multiplier
             )
-            for _ in range(num_layers)
+            for _ in range(config.num_layers)
         ])
-        self.final_norm = nn.LayerNorm(embed_dim)
+        self.final_norm = nn.LayerNorm(config.embed_dim)
         # convert hidden states into token prediction scores
-        self.lm_head = nn.Linear(embed_dim, vocab_size)
+        self.lm_head = nn.Linear(config.embed_dim, config.vocab_size)
 
     def forward(self, idx, past_kvs=None, use_cache=False):
         """
@@ -127,7 +144,7 @@ class GPT(nn.Module):
         return logits
 
 
-    def count_parameters(self):
+    def count_parameters(self, log=True):
         """
         Count and display the model's parameters.
         
@@ -142,9 +159,10 @@ class GPT(nn.Module):
             if p.requires_grad
         )
 
-        print(f"Total Parameters: {total:,}")
-        print(f"Trainable Parameters: {trainable:,}")
-        print(f"Non-trainable Parameters: {total - trainable:,}")
+        if log:
+            print(f"Total Parameters: {total:,}")
+            print(f"Trainable Parameters: {trainable:,}")
+            print(f"Non-trainable Parameters: {total - trainable:,}")
 
         return {
             "total": total,
@@ -154,13 +172,15 @@ class GPT(nn.Module):
 
 
     @torch.inference_mode()
-    def generate(self,
-            idx,
-            tokenizer,
-            max_new_tokens=512,
-            temperature=1.0,
-            top_k=None,
-            do_sample=False):
+    def generate(
+        self,
+        idx,
+        tokenizer,
+        max_new_tokens=512,
+        temperature=1.0,
+        top_k=None,
+        do_sample=False
+    ):
 
         """
         Generate tokens autoregressively.
@@ -261,14 +281,16 @@ class GPT(nn.Module):
             tokenizer.get_eos_id()
         )
 
-    def generate_reply(self,
-            prompt,
-            tokenizer,
-            max_new_tokens=512,
-            retries=2,
-            temperature=1.0,
-            top_k=None,
-            do_sample=False):
+    def generate_reply(
+        self,
+        prompt,
+        tokenizer,
+        max_new_tokens=512,
+        retries=2,
+        temperature=1.0,
+        top_k=None,
+        do_sample=False
+    ):
         """
         Generate a text response from the model.
 

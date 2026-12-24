@@ -6,6 +6,7 @@ from tokenizers.models import BPE
 from tokenizers.trainers import BpeTrainer
 from tokenizers.pre_tokenizers import ByteLevel
 from tokenizers.decoders import ByteLevel as ByteLevelDecoder
+from slm.gpt import Config
 
 SPECIAL_TOKENS = [
     "<[BOS]>",
@@ -39,7 +40,7 @@ class CreateToken:
 
         self.tokenizer.decoder = ByteLevelDecoder()
         self.trainer = BpeTrainer(
-            vocab_size=38624,
+            vocab_size=Config.vocab_size,
             min_frequency=2,
             initial_alphabet=ByteLevel.alphabet(),
             special_tokens=SPECIAL_TOKENS

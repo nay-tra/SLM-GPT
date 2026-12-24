@@ -7,19 +7,12 @@ import math
 import argparse
 import torch
 import torch.nn.functional as F
-from slm.gpt import GPT
+from slm.gpt import GPT, Config
 from slm.optimizer import pretrain_optimizer
 from slm.dataset import get_pretrain_dataset
 from slm.tokenizer import LoadTokenizerFromFile
 from common.progress import print_progress_bar
 from common.log_io import save_metrics, sync_metrics
-
-
-BLOCK_SIZE_DEFAULT = 512
-EMBED_DIM_DEFAULT = 512
-NUM_HEADS_DEFAULT = 8
-NUM_LAYERS_DEFAULT = 8
-FFN_MULTIPLIER_DEFAULT = 4
 
 NUM_VAL_SAMPLES_DEFAULT = 20000
 BATCH_SIZE_DEFAULT = 16
@@ -218,14 +211,14 @@ def run(args):
     metrics_path, checkpoint_path, cache_path, val_data_cache_path = init_working_dir(args.working_dir)    
     checkpoint_path = check_next_checkpoint(cache_path, args.working_dir, checkpoint_path)
 
-    config = {
-        "vocab_size": vocab_size,
-        "block_size": args.block_size,
-        "embed_dim": args.embed_dim,
-        "num_heads": args.num_heads,
-        "num_layers": args.num_layers,
-        "ffn_multiplier": args.ffn_multiplier
-    } 
+    config = Config(
+        vocab_size = vocab_size,
+        block_size = args.block_size,
+        embed_dim = args.embed_dim,
+        num_heads = args.num_heads,
+        num_layers = args.num_layers,
+        ffn_multiplier = args.ffn_multiplier
+    )
 
     checkpoint = None
     state = None
@@ -233,7 +226,7 @@ def run(args):
         checkpoint = torch.load(
             checkpoint_path,
             map_location="cpu",
-            weights_only=True
+            weights_only=False
         )
 
         config = checkpoint["config"]
@@ -251,7 +244,7 @@ def run(args):
         steps_per_epoch, total_tokens = count_steps_per_epoch(
             get_pretrain_dataset(),
             tokenizer,
-            block_size=config["block_size"],
+            block_size=config.block_size,
             cache_path=cache_path,
             batch_size=args.batch_size
         )
@@ -267,12 +260,12 @@ def run(args):
 +-------------------------------+
 |  SLM is starting pretraining  |
 +-------------------------------+
- Vocab size    : {config["vocab_size"]}
- Block size    : {config["block_size"]}
- Embed dim     : {config["embed_dim"]}
- Num heads     : {config["num_heads"]}
- Num layers    : {config["num_layers"]}
- FFN multiplier: {config["ffn_multiplier"]}
+ Vocab size    : {vocab_size}
+ Block size    : {config.block_size}
+ Embed dim     : {config.embed_dim}
+ Num heads     : {config.num_heads}
+ Num layers    : {config.num_layers}
+ FFN multiplier: {config.ffn_multiplier}
 +-------------------------------+
  Batch size    : {batch_size}
  Total tokens  : {total_tokens}
@@ -282,7 +275,7 @@ def run(args):
 
     print("=> Creating GPT ...")
 
-    model = GPT(**config)
+    model = GPT(config)
     model.to(DEVICE)
     if checkpoint is not None:
         model.load_state_dict(checkpoint["model_state_dict"])
@@ -315,10 +308,10 @@ def run(args):
         if epoch >= num_epochs:
             break
 
-        for x, y, data_state in get_epoch_batches(dataset, tokenizer=tokenizer, batch_size=batch_size, block_size=config["block_size"], state=dataset_state):
+        for x, y, data_state in get_epoch_batches(dataset, tokenizer=tokenizer, batch_size=batch_size, block_size=config.block_size, state=dataset_state):
             logits = model(x)
             loss = F.cross_entropy(
-                logits.reshape(-1, config["vocab_size"]),
+                logits.reshape(-1, config.vocab_size),
                 y.reshape(-1)
             )
 
@@ -337,11 +330,11 @@ def run(args):
                 # Validation
                 model.eval()          
                 with torch.no_grad():
-                    val_x, val_y = get_val_batch(val_data_ids, config["block_size"], batch_size=batch_size)
+                    val_x, val_y = get_val_batch(val_data_ids, config.block_size, batch_size=batch_size)
                     val_logits = model(val_x)
 
                     val_loss = F.cross_entropy(
-                        val_logits.reshape(-1, config["vocab_size"]),
+                        val_logits.reshape(-1, config.vocab_size),
                         val_y.reshape(-1),
                     )
 
@@ -441,11 +434,11 @@ Total params : {total_params}
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
-    parser.add_argument("-bs", "--block-size", type=int, default=BLOCK_SIZE_DEFAULT)
-    parser.add_argument("-ed", "--embed-dim", type=int, default=EMBED_DIM_DEFAULT)
-    parser.add_argument("-nh", "--num-heads", type=int, default=NUM_HEADS_DEFAULT)
-    parser.add_argument("-nl", "--num-layers", type=int, default=NUM_LAYERS_DEFAULT)
-    parser.add_argument("-fm", "--ffn-multiplier", type=int, default=FFN_MULTIPLIER_DEFAULT)
+    parser.add_argument("-bs", "--block-size", type=int, default=Config.block_size)
+    parser.add_argument("-ed", "--embed-dim", type=int, default=Config.embed_dim)
+    parser.add_argument("-nh", "--num-heads", type=int, default=Config.num_heads)
+    parser.add_argument("-nl", "--num-layers", type=int, default=Config.num_layers)
+    parser.add_argument("-fm", "--ffn-multiplier", type=int, default=Config.ffn_multiplier)
 
     parser.add_argument("-tf", "--tokenizer-file", required=True)
     parser.add_argument("-e", "--epochs", type=int, required=True)

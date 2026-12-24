@@ -4,24 +4,24 @@
 import torch.nn as nn
 from slm.attention import MultiHeadAttention
 
-
 class TransformerBlock(nn.Module):
-    def __init__(self,
-                embed_dim,
-                num_heads,
-                block_size,
-                ffn_multiplier=4,
-                dropout=0.1):
+    def __init__(
+        self,
+        block_size: int,
+        embed_dim: int,
+        num_heads: int,
+        ffn_multiplier: int,
+        dropout: float = 0.1
+    ):
         """
         This implementation uses Pre LayerNorm architecture,
         where Layer Normalization is applied before each sub layer.
         
         Args:
+            block_size (int)
             embed_dim (int)
             num_heads (int)
-            block_size (int)
-            ffn_multiplier (int, optional):
-                Default: 4
+            ffn_multiplier (int, optional)
             dropout (float, optional):
                 Default: 0.1
         """
@@ -29,9 +29,9 @@ class TransformerBlock(nn.Module):
         # normalize the input before applying self attention
         self.norm1 = nn.LayerNorm(embed_dim)
         self.attention = MultiHeadAttention(
+            block_size,
             embed_dim,
             num_heads,
-            block_size,
             attn_dropout=dropout,
             proj_dropout=dropout
         )

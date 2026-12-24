@@ -5,21 +5,22 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-
 class MultiHeadAttention(nn.Module):
-    def __init__(self,
-                embed_dim,
-                num_heads,
-                block_size,
-                attn_dropout=0.1,
-                proj_dropout=0.1):
+    def __init__(
+        self,
+        block_size: int,
+        embed_dim: int,
+        num_heads: int,
+        attn_dropout: float = 0.1,
+        proj_dropout: float = 0.1
+    ):
         """
         Multi Head Self Attention with KV Cache.
         
         Args:
+            block_size (int)
             embed_dim (int)
             num_heads (int)
-            block_size (int)
             attn_dropout (float, optional): default 0.1
             proj_dropout (float, optional): default: 0.1
         """
