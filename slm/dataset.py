@@ -46,7 +46,11 @@ def convert_merged(sample):
     if not sample["output"].strip().endswith((".", "!", "?")):
         return None
 
-    return sample["messages"]
+    return [
+        m
+        for m in sample["messages"]
+        if not (m["role"] == "system" and m["content"] in ["", "\""])
+    ]
 
 
 def convert_sample(sample):
